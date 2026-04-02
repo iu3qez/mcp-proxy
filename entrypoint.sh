@@ -27,5 +27,8 @@ EOF
 
 echo "Wrote config.json to $PARCEL_PKG_DIR/config.json"
 
-# --- Start mcp-proxy ---
-exec mcp-proxy --host 0.0.0.0 --port 8080 --named-server-config /app/servers.json
+# --- Start mcp-proxy on internal port ---
+mcp-proxy --host 127.0.0.1 --port 9090 --named-server-config /app/servers.json &
+
+# --- Start auth proxy on external port ---
+exec uvicorn auth_proxy:app --host 0.0.0.0 --port 8080 --app-dir /app

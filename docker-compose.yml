@@ -12,22 +12,21 @@ services:
     restart: unless-stopped
     environment:
       - TRACKING_API_TOKEN=${TRACKING_API_TOKEN}
+      - SCALEKIT_ENVIRONMENT_URL=${SCALEKIT_ENVIRONMENT_URL}
+      - SCALEKIT_CLIENT_ID=${SCALEKIT_CLIENT_ID}
+      - SCALEKIT_CLIENT_SECRET=${SCALEKIT_CLIENT_SECRET}
+      - SCALEKIT_RESOURCE_ID=${SCALEKIT_RESOURCE_ID}
+      - MCP_PUBLIC_URL=https://${DOMAIN}
     networks:
       - traefik
     labels:
       - "traefik.enable=true"
-      # Main router — requires bearer token auth
+      # Main router — OAuth handled by auth_proxy.py inside the container
       - "traefik.http.routers.mcp-rtr.rule=Host(`${DOMAIN}`)"
       - "traefik.http.routers.mcp-rtr.entrypoints=websecure"
-      - "traefik.http.routers.mcp-rtr.middlewares=mcp-auth"
       - "traefik.http.routers.mcp-rtr.service=mcp-svc"
       # Service
       - "traefik.http.services.mcp-svc.loadbalancer.server.port=8080"
-      # Middleware: bearer token auth via traefik-plugin-apikey
-      - "traefik.http.middlewares.mcp-auth.plugin.apikey.keySource=header"
-      - "traefik.http.middlewares.mcp-auth.plugin.apikey.headerName=Authorization"
-      - "traefik.http.middlewares.mcp-auth.plugin.apikey.headerValuePrefix=Bearer "
-      - "traefik.http.middlewares.mcp-auth.plugin.apikey.keys=${BEARER_TOKEN}"
       # Health check router — no auth, higher priority
       - "traefik.http.routers.mcp-health-rtr.rule=Host(`${DOMAIN}`) && Path(`/status`)"
       - "traefik.http.routers.mcp-health-rtr.entrypoints=websecure"
