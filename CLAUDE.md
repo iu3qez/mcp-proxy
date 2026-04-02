@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Purpose
 
-Docker Compose setup that exposes stdio-only MCP servers as authenticated SSE/Streamable HTTP endpoints from a VPS. Uses mcp-proxy (Python) to bridge stdio→SSE, fronted by Traefik for TLS and bearer token authentication.
+Docker Compose setup that exposes stdio-only MCP servers as authenticated SSE/Streamable HTTP endpoints from a VPS. Uses mcp-proxy (Python) to bridge stdio→SSE, with OAuth 2.1 auth via Scalekit (for Claude Desktop compatibility), fronted by Traefik for TLS.
 
 ## Commands
 
@@ -21,15 +21,19 @@ docker compose up -d --build
 # Test health
 curl https://$DOMAIN/status
 
-# Test with auth
-curl -H "Authorization: Bearer $BEARER_TOKEN" https://$DOMAIN/servers/parcel/sse
+# Test discovery endpoint
+curl https://$DOMAIN/.well-known/oauth-protected-resource
+
+# Test auth (should return 401 with WWW-Authenticate header)
+curl -si https://$DOMAIN/servers/parcel/sse | head -5
 ```
 
 ## Key Files
 
 - `docker-compose.yml` — Traefik + mcp-proxy services, all Traefik config via labels
+- `auth_proxy.py` — OAuth 2.1 proxy: discovery endpoint, Scalekit token validation, reverse proxy to mcp-proxy
 - `Dockerfile` — extends mcp-proxy with Node.js, installs MCP server packages globally
-- `entrypoint.sh` — generates config files from env vars, starts mcp-proxy
+- `entrypoint.sh` — generates config files from env vars, starts mcp-proxy + auth proxy
 - `servers.json` — named server definitions for mcp-proxy
 - `.env` — secrets and domain config (never committed)
 
@@ -44,12 +48,16 @@ curl -H "Authorization: Bearer $BEARER_TOKEN" https://$DOMAIN/servers/parcel/sse
 ## Infrastructure Notes
 
 - Base image `ghcr.io/sparfenyuk/mcp-proxy` is Alpine — use `apk`, not `apt`
-- `traefik-plugin-apikey`: module `github.com/Gerardwx/traefik-plugin-apikey` v0.2.1
+- Auth is handled by `auth_proxy.py` (not Traefik middleware) — Claude Desktop only supports OAuth 2.1
+- `auth_proxy.py` runs on port 8080 (external), mcp-proxy on 9090 (internal/localhost only)
+- Base image uses a Python venv at `/app/.venv` — install packages with `pip install --target /app/.venv/lib/python3.13/site-packages`
+- Scalekit token audience must match the resource ID (`res_...`), not the public URL
+- `BaseHTTPMiddleware` (Starlette) breaks SSE streaming — use raw ASGI middleware instead
 - Every Traefik router needs an explicit `service` label even with a single service
 - `servers.json` top-level key must be `mcpServers` (not `servers`)
 
 ## config.json Path Gotcha
 
-`parcel-tracking-mcp-server` reads `config.json` from `__dirname` (next to `index.mjs`),
-not from the working directory. The entrypoint writes it to `$(npm root -g)/parcel-tracking-mcp-server/`.
+`parcel-mcp` reads `config.json` from `__dirname` (next to `index.mjs`),
+not from the working directory. The entrypoint writes it to `/opt/mcp-packages/node_modules/parcel-mcp/`.
 Any MCP server with similar behavior needs the same treatment in `entrypoint.sh`.
