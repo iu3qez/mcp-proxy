@@ -41,9 +41,11 @@ curl -si https://$DOMAIN/servers/parcel/sse | head -5
 
 1. Add entry to `servers.json`
 2. Install its runtime/package in `Dockerfile` (if needed)
-3. Add config generation to `entrypoint.sh` (if it needs config files)
-4. Add env vars to `.env` and `.env.example`
+3. If it reads config from **env vars**: add them to the container in `docker-compose.yml`, then have `entrypoint.sh` inject them into that server's `env` block in `servers.json` at runtime (see trillium — child processes don't inherit container env, see Infrastructure Notes). If it reads a **config file**: generate it in `entrypoint.sh` (see parcel `config.json`).
+4. Add secret env vars to `.env` and `.env.example`
 5. `docker compose up -d --build`
+
+Two servers are configured today: `parcel` (17track, config.json) and `trillium` (TriliumNext Notes, env vars injected into servers.json).
 
 ## Infrastructure Notes
 
@@ -55,6 +57,7 @@ curl -si https://$DOMAIN/servers/parcel/sse | head -5
 - `BaseHTTPMiddleware` (Starlette) breaks SSE streaming — use raw ASGI middleware instead
 - Every Traefik router needs an explicit `service` label even with a single service
 - `servers.json` top-level key must be `mcpServers` (not `servers`)
+- mcp-proxy runs **without `--pass-environment`**, so its `base_env` is empty and stdio child servers do **not** inherit the container's env vars. A server that reads config from env vars (e.g. `TRILLIUM_*`) gets `undefined` unless you give it a per-server `env` block in `servers.json`. The MCP SDK still merges `get_default_environment()` (PATH, HOME, …) on top, so `bun`/`node` stay resolvable. Prefer per-server `env` over `--pass-environment` so secrets (Scalekit, API tokens) aren't leaked to every child.
 
 ## config.json Path Gotcha
 

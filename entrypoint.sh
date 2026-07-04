@@ -13,6 +13,17 @@ if [ -z "$TRACKING_API_TOKEN" ]; then
   exit 1
 fi
 
+# --- trillium-mcp ---
+# The package reads its config purely from env vars. But mcp-proxy runs without
+# --pass-environment, so its base_env is empty and stdio children do NOT inherit
+# the container env. Rather than pass ALL env (which would leak the Scalekit
+# secrets to every child), we inject only trillium's vars into its per-server
+# "env" block in servers.json below.
+if [ -z "$TRILLIUM_API_TOKEN" ]; then
+  echo "ERROR: TRILLIUM_API_TOKEN is not set" >&2
+  exit 1
+fi
+
 if [ ! -d "$PARCEL_PKG_DIR" ]; then
   echo "ERROR: parcel-tracking-mcp-server not found at $PARCEL_PKG_DIR" >&2
   echo "       Was it installed in the Dockerfile?" >&2
@@ -26,6 +37,28 @@ cat > "$PARCEL_PKG_DIR/config.json" <<EOF
 EOF
 
 echo "Wrote config.json to $PARCEL_PKG_DIR/config.json"
+
+# Inject trillium's env into its per-server "env" block in servers.json.
+# get_default_environment() still supplies PATH etc., so `bun` stays resolvable.
+python3 - <<'PY'
+import json, os
+
+path = "/app/servers.json"
+with open(path) as f:
+    cfg = json.load(f)
+
+cfg["mcpServers"]["trillium"]["env"] = {
+    "TRILLIUM_API_URL": os.environ["TRILLIUM_API_URL"],
+    "TRILLIUM_API_TOKEN": os.environ["TRILLIUM_API_TOKEN"],
+    "TRILLIUM_PERMISSIONS": os.environ.get("TRILLIUM_PERMISSIONS", "READ"),
+    "VERIFY_SSL": os.environ.get("VERIFY_SSL", "false"),
+}
+
+with open(path, "w") as f:
+    json.dump(cfg, f, indent=2)
+PY
+
+echo "Injected trillium env into servers.json"
 
 # --- Start mcp-proxy on internal port ---
 mcp-proxy --host 127.0.0.1 --port 9090 --named-server-config /app/servers.json &

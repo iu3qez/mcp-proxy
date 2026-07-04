@@ -3,6 +3,10 @@
     "parcel": {
       "command": "bun",
       "args": ["/opt/mcp-packages/node_modules/parcel-mcp/index.mjs"]
+    },
+    "trillium": {
+      "command": "bun",
+      "args": ["/opt/mcp-packages/node_modules/@aimbitgmbh/trillium-mcp/dist/index.js"]
     }
   }
 }

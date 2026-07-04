@@ -14,7 +14,8 @@ COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 # Install parcel-tracking-mcp-server to a fixed path
 # entrypoint.sh writes config.json to /opt/mcp-packages/node_modules/parcel-mcp/
 ENV MCP_PACKAGES_DIR=/opt/mcp-packages
-RUN mkdir -p $MCP_PACKAGES_DIR && cd $MCP_PACKAGES_DIR && bun add parcel-mcp
+RUN mkdir -p $MCP_PACKAGES_DIR && cd $MCP_PACKAGES_DIR \
+    && bun add parcel-mcp @aimbitgmbh/trillium-mcp
 
 COPY servers.json /app/servers.json
 COPY auth_proxy.py /app/auth_proxy.py
