@@ -45,7 +45,11 @@ curl -si https://$DOMAIN/servers/parcel/sse | head -5
 4. Add secret env vars to `.env` and `.env.example`
 5. `docker compose up -d --build`
 
-Two servers are configured today: `parcel` (17track, config.json) and `trillium` (TriliumNext Notes, env vars injected into servers.json).
+Three servers are configured today: `parcel` (17track, config.json), `trillium` (TriliumNext Notes, env vars injected into servers.json), and `brightdata` (remote MCP at mcp.brightdata.com, bridged via `mcp-remote`).
+
+### Remote MCP servers (mcp-remote pattern)
+
+`brightdata` is not a stdio-native package — it's a **remote** HTTP MCP endpoint bridged to stdio by the `mcp-remote` npm package (installed via `bun add mcp-remote` in the Dockerfile, run as `bun .../mcp-remote/dist/proxy.js <url> --header "Authorization: Bearer <token>"`). The Bearer token is injected into the `Authorization` arg by `entrypoint.sh` (not stored in the checked-in `servers.json`, which holds a `PLACEHOLDER`). Because mcp-proxy passes `args` as an array to the child process (no shell splitting), the `"Authorization: Bearer <token>"` string with spaces stays a single arg. Use this same pattern for any remote MCP you want to expose through the proxy.
 
 ## Infrastructure Notes
 

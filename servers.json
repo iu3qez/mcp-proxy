@@ -7,6 +7,15 @@
     "trillium": {
       "command": "bun",
       "args": ["/opt/mcp-packages/node_modules/@aimbitgmbh/trillium-mcp/dist/index.js"]
+    },
+    "brightdata": {
+      "command": "bun",
+      "args": [
+        "/opt/mcp-packages/node_modules/mcp-remote/dist/proxy.js",
+        "https://mcp.brightdata.com/mcp",
+        "--header",
+        "Authorization: Bearer PLACEHOLDER"
+      ]
     }
   }
 }

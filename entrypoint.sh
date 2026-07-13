@@ -24,6 +24,16 @@ if [ -z "$TRILLIUM_API_TOKEN" ]; then
   exit 1
 fi
 
+# --- brightdata (mcp-remote bridge to https://mcp.brightdata.com/mcp) ---
+# Not a stdio-native package: mcp-remote bridges stdio to the remote HTTP MCP
+# endpoint, authenticating with a static Bearer token passed as an HTTP header.
+# The token is injected into the "Authorization" arg below so it never lives in
+# the checked-in servers.json.
+if [ -z "$BRIGHTDATA_TOKEN" ]; then
+  echo "ERROR: BRIGHTDATA_TOKEN is not set" >&2
+  exit 1
+fi
+
 if [ ! -d "$PARCEL_PKG_DIR" ]; then
   echo "ERROR: parcel-tracking-mcp-server not found at $PARCEL_PKG_DIR" >&2
   echo "       Was it installed in the Dockerfile?" >&2
@@ -54,11 +64,20 @@ cfg["mcpServers"]["trillium"]["env"] = {
     "VERIFY_SSL": os.environ.get("VERIFY_SSL", "false"),
 }
 
+# Inject the real Bearer token into brightdata's Authorization header arg,
+# replacing the PLACEHOLDER kept in the checked-in servers.json.
+cfg["mcpServers"]["brightdata"]["args"] = [
+    "/opt/mcp-packages/node_modules/mcp-remote/dist/proxy.js",
+    "https://mcp.brightdata.com/mcp",
+    "--header",
+    "Authorization: Bearer " + os.environ["BRIGHTDATA_TOKEN"],
+]
+
 with open(path, "w") as f:
     json.dump(cfg, f, indent=2)
 PY
 
-echo "Injected trillium env into servers.json"
+echo "Injected trillium env and brightdata token into servers.json"
 
 # --- Start mcp-proxy on internal port ---
 mcp-proxy --host 127.0.0.1 --port 9090 --named-server-config /app/servers.json &
