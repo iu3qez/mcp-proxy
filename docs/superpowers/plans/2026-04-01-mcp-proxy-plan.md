@@ -1,5 +1,10 @@
 # MCP Proxy Implementation Plan
 
+> **HISTORICAL — completed and superseded.** Written 2026-04-01. The implementation has
+> since moved to OAuth 2.1 via Scalekit (`auth_proxy.py`), bun installs under
+> `/opt/mcp-packages`, and an external Traefik. Do **not** follow these steps; see
+> `README.md` and `CLAUDE.md`.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Docker Compose setup that exposes stdio MCP servers as authenticated SSE endpoints from a VPS, starting with parcel-tracking-mcp.

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Purpose
 
-Docker Compose setup that exposes stdio-only MCP servers as authenticated SSE/Streamable HTTP endpoints from a VPS. Uses mcp-proxy (Python) to bridge stdio→SSE, with OAuth 2.1 auth via Scalekit (for Claude Desktop compatibility), fronted by Traefik for TLS.
+Docker Compose setup that exposes stdio-only MCP servers as authenticated SSE/Streamable HTTP endpoints from a VPS. Uses mcp-proxy (Python) to bridge stdio→SSE, with OAuth 2.1 auth via Scalekit (for Claude Desktop compatibility), fronted for TLS by a **pre-existing external Traefik** (this compose only declares the `mcp-proxy` service and joins the external `traefik` network).
 
 ## Commands
 
@@ -30,9 +30,9 @@ curl -si https://$DOMAIN/servers/parcel/sse | head -5
 
 ## Key Files
 
-- `docker-compose.yml` — Traefik + mcp-proxy services, all Traefik config via labels
+- `docker-compose.yml` — single `mcp-proxy` service on the external `traefik` network; routing via labels
 - `auth_proxy.py` — OAuth 2.1 proxy: discovery endpoint, Scalekit token validation, reverse proxy to mcp-proxy
-- `Dockerfile` — extends mcp-proxy with Node.js, installs MCP server packages globally
+- `Dockerfile` — extends mcp-proxy with nodejs + bun, `bun add`s the MCP packages into `/opt/mcp-packages` (not global), pip-installs fastapi + scalekit-sdk-python into the venv
 - `entrypoint.sh` — generates config files from env vars, starts mcp-proxy + auth proxy
 - `servers.json` — named server definitions for mcp-proxy
 - `.env` — secrets and domain config (never committed)

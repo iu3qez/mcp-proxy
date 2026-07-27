@@ -11,8 +11,8 @@ RUN pip install --no-cache-dir --target /app/.venv/lib/python3.13/site-packages 
 # Copy bun binary from official image (avoids install script issues on Alpine/musl)
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 
-# Install parcel-tracking-mcp-server to a fixed path
-# entrypoint.sh writes config.json to /opt/mcp-packages/node_modules/parcel-mcp/
+# Install the MCP server packages to a fixed path
+# entrypoint.sh writes parcel's config.json to /opt/mcp-packages/node_modules/parcel-mcp/
 ENV MCP_PACKAGES_DIR=/opt/mcp-packages
 RUN mkdir -p $MCP_PACKAGES_DIR && cd $MCP_PACKAGES_DIR \
     && bun add parcel-mcp @aimbitgmbh/trillium-mcp mcp-remote

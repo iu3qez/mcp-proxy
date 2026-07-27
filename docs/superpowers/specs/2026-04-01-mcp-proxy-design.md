@@ -1,5 +1,10 @@
 # MCP Proxy — Design Spec
 
+> **HISTORICAL — superseded.** Written 2026-04-01, before the switch to OAuth 2.1.
+> It describes bearer-token auth via `traefik-plugin-apikey`, npm global installs and a
+> Traefik service inside this compose file — none of which reflect the current setup.
+> See `README.md` and `CLAUDE.md` for how the project actually works today.
+
 ## Problem
 
 Many MCP servers exist only as stdio transports. Remote clients (Claude Desktop on sandbox/cowork machines, other SSE-capable clients) cannot consume stdio directly. There is no simple, self-hosted way to expose multiple stdio MCP servers as authenticated SSE endpoints from a single VPS.
