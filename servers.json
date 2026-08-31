@@ -8,6 +8,14 @@
       "command": "bun",
       "args": ["/opt/mcp-packages/node_modules/@aimbitgmbh/trillium-mcp/dist/index.js"]
     },
+    "discourse": {
+      "command": "bun",
+      "args": [
+        "/opt/mcp-packages/node_modules/@discourse/mcp/dist/index.js",
+        "--profile",
+        "/app/discourse-profile.json"
+      ]
+    },
     "brightdata": {
       "command": "bun",
       "args": [
