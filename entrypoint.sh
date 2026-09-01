@@ -34,6 +34,16 @@ if [ -z "$BRIGHTDATA_TOKEN" ]; then
   exit 1
 fi
 
+# --- inventree-mcp ---
+# Go binary built in the Dockerfile, reads INVENTREE_URL/INVENTREE_TOKEN from
+# env. Same per-server "env" treatment as trillium (see below): the container
+# env does not reach stdio children. INVENTREE_URL points at the InvenTree
+# nginx container over the shared `traefik` network — no public roundtrip.
+if [ -z "$INVENTREE_TOKEN" ]; then
+  echo "ERROR: INVENTREE_TOKEN is not set" >&2
+  exit 1
+fi
+
 if [ ! -d "$PARCEL_PKG_DIR" ]; then
   echo "ERROR: parcel-mcp not found at $PARCEL_PKG_DIR" >&2
   echo "       Was it installed in the Dockerfile?" >&2
@@ -64,6 +74,11 @@ cfg["mcpServers"]["trillium"]["env"] = {
     "VERIFY_SSL": os.environ.get("VERIFY_SSL", "false"),
 }
 
+cfg["mcpServers"]["inventree"]["env"] = {
+    "INVENTREE_URL": os.environ.get("INVENTREE_URL", "http://inventree-proxy"),
+    "INVENTREE_TOKEN": os.environ["INVENTREE_TOKEN"],
+}
+
 # Inject the real Bearer token into brightdata's Authorization header arg,
 # replacing the PLACEHOLDER kept in the checked-in servers.json.
 cfg["mcpServers"]["brightdata"]["args"] = [
@@ -77,7 +92,7 @@ with open(path, "w") as f:
     json.dump(cfg, f, indent=2)
 PY
 
-echo "Injected trillium env and brightdata token into servers.json"
+echo "Injected trillium/inventree env and brightdata token into servers.json"
 
 # --- Start mcp-proxy on internal port ---
 mcp-proxy --host 127.0.0.1 --port 9090 --named-server-config /app/servers.json &

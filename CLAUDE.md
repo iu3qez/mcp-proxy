@@ -45,7 +45,13 @@ curl -si https://$DOMAIN/servers/parcel/sse | head -5
 4. Add secret env vars to `.env` and `.env.example`
 5. `docker compose up -d --build`
 
-Three servers are configured today: `parcel` (17track, config.json), `trillium` (TriliumNext Notes, env vars injected into servers.json), and `brightdata` (remote MCP at mcp.brightdata.com, bridged via `mcp-remote`).
+Four servers are configured today: `parcel` (17track, config.json), `trillium` (TriliumNext Notes, env vars injected into servers.json), `brightdata` (remote MCP at mcp.brightdata.com, bridged via `mcp-remote`), and `inventree` (Go binary built from source in the Dockerfile, env vars injected into servers.json).
+
+### Go-based servers (inventree pattern)
+
+`inventree` is [`syntaxerr66/inventree-mcp`](https://github.com/syntaxerr66/inventree-mcp), a stdio-native Go server. It is built in a `golang:1.24-alpine` stage and the static binary is `COPY --from`'d into the final image as `/usr/local/bin/inventree-mcp`, so `servers.json` just calls `inventree-mcp` with no args. Two gotchas: `go install <repo>@<version>` fails because go.mod declares the module as `github.com/chrisbotelho/inventree-mcp` while the repo lives under `syntaxerr66` — clone + `go build` instead; and the build is pinned to a commit SHA (`INVENTREE_MCP_REF` build arg) rather than tag `v0.1.0`, because the commits after that tag contain credential-safety fixes in the API client.
+
+It reaches InvenTree at `http://inventree-proxy` over the shared external `traefik` network — no public roundtrip, no TLS, no Authentik in the path. **The write surface is bounded by InvenTree, not by the proxy**: the tools include `delete_part` / `delete_stock_item` / `delete_stock_location`, and anyone past the Scalekit OAuth gate inherits the token's permissions. Scope the token to a dedicated InvenTree user whose roles grant `add`/`change` but not `delete`.
 
 ### Remote MCP servers (mcp-remote pattern)
 
@@ -54,6 +60,7 @@ Three servers are configured today: `parcel` (17track, config.json), `trillium` 
 ## Infrastructure Notes
 
 - Base image `ghcr.io/sparfenyuk/mcp-proxy` is Alpine — use `apk`, not `apt`
+- **mcp-proxy has no fault isolation between named servers.** It initializes every server in `servers.json` at startup, and if one fails to initialize the whole mcp-proxy process dies — taking down the servers that were healthy. The failure is silent until someone recreates the container: a running container keeps its already-attached children alive, so a dependency that went down days ago only surfaces on the next `up -d --build`. Before rebuilding, check that every backing service is reachable (`docker exec mcp-proxy nc -z -w3 <host> <port>`). If one is down and you need the others, temporarily drop the failing entry from `servers.json` rather than debugging under an outage.
 - Auth is handled by `auth_proxy.py` (not Traefik middleware) — Claude Desktop only supports OAuth 2.1
 - `auth_proxy.py` runs on port 8080 (external), mcp-proxy on 9090 (internal/localhost only)
 - Base image uses a Python venv at `/app/.venv` — install packages with `pip install --target /app/.venv/lib/python3.13/site-packages`

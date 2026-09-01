@@ -2,11 +2,15 @@
   "mcpServers": {
     "parcel": {
       "command": "bun",
-      "args": ["/opt/mcp-packages/node_modules/parcel-mcp/index.mjs"]
+      "args": [
+        "/opt/mcp-packages/node_modules/parcel-mcp/index.mjs"
+      ]
     },
     "trillium": {
       "command": "bun",
-      "args": ["/opt/mcp-packages/node_modules/@aimbitgmbh/trillium-mcp/dist/index.js"]
+      "args": [
+        "/opt/mcp-packages/node_modules/@aimbitgmbh/trillium-mcp/dist/index.js"
+      ]
     },
     "brightdata": {
       "command": "bun",
@@ -16,6 +20,9 @@
         "--header",
         "Authorization: Bearer PLACEHOLDER"
       ]
+    },
+    "inventree": {
+      "command": "inventree-mcp"
     }
   }
 }
