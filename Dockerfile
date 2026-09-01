@@ -33,7 +33,7 @@ COPY --from=inventree-mcp-build /out/inventree-mcp /usr/local/bin/inventree-mcp
 # entrypoint.sh writes parcel's config.json to /opt/mcp-packages/node_modules/parcel-mcp/
 ENV MCP_PACKAGES_DIR=/opt/mcp-packages
 RUN mkdir -p $MCP_PACKAGES_DIR && cd $MCP_PACKAGES_DIR \
-    && bun add parcel-mcp @aimbitgmbh/trillium-mcp mcp-remote
+    && bun add parcel-mcp @aimbitgmbh/trillium-mcp mcp-remote @discourse/mcp
 
 COPY servers.json /app/servers.json
 COPY auth_proxy.py /app/auth_proxy.py

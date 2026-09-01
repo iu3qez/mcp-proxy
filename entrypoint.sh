@@ -44,6 +44,15 @@ if [ -z "$INVENTREE_TOKEN" ]; then
   exit 1
 fi
 
+# --- discourse (MQC forum) ---
+# @discourse/mcp reads everything from a JSON profile file (--profile), so the
+# API key never appears in servers.json or on the command line. The profile is
+# generated below.
+if [ -z "$DISCOURSE_API_KEY" ]; then
+  echo "ERROR: DISCOURSE_API_KEY is not set" >&2
+  exit 1
+fi
+
 if [ ! -d "$PARCEL_PKG_DIR" ]; then
   echo "ERROR: parcel-mcp not found at $PARCEL_PKG_DIR" >&2
   echo "       Was it installed in the Dockerfile?" >&2
@@ -90,9 +99,28 @@ cfg["mcpServers"]["brightdata"]["args"] = [
 
 with open(path, "w") as f:
     json.dump(cfg, f, indent=2)
+
+# Generate the discourse profile (see --profile in servers.json). json.dump
+# handles escaping, so the API key can contain any character.
+site = os.environ.get("DISCOURSE_SITE", "https://forum.mountainqrp.it")
+profile = {
+    "site": site,
+    "auth_pairs": [
+        {
+            "site": site,
+            "api_key": os.environ["DISCOURSE_API_KEY"],
+            "api_username": os.environ.get("DISCOURSE_API_USERNAME", "bot-claude"),
+        }
+    ],
+    "allow_writes": True,
+    "read_only": False,
+}
+with open("/app/discourse-profile.json", "w") as f:
+    json.dump(profile, f, indent=2)
 PY
 
 echo "Injected trillium/inventree env and brightdata token into servers.json"
+echo "Wrote discourse profile to /app/discourse-profile.json"
 
 # --- Start mcp-proxy on internal port ---
 mcp-proxy --host 127.0.0.1 --port 9090 --named-server-config /app/servers.json &
