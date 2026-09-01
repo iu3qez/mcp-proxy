@@ -94,7 +94,7 @@ profile = {
         {
             "site": site,
             "api_key": os.environ["DISCOURSE_API_KEY"],
-            "api_username": os.environ.get("DISCOURSE_API_USERNAME", "bot-agente"),
+            "api_username": os.environ.get("DISCOURSE_API_USERNAME", "bot-claude"),
         }
     ],
     "allow_writes": True,
