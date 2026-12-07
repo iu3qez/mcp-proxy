@@ -25,6 +25,33 @@ RUN apk add --no-cache git \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" \
        -o /out/inventree-mcp ./cmd/inventree-mcp
 
+# Build epo-ops-mcp (Python, stdio) into its own venv at /opt/epo-ops-mcp.
+#
+# Not in /app/.venv: epo-ops-mcp runs on fastmcp 4 / mcp 2, mcp-proxy on mcp
+# 1.30, and the two would clash. The stage starts from the same base image as
+# the final one, so the venv's interpreter (/usr/local/bin/python3.13) exists
+# there too and the venv can simply be copied across. `uv sync --frozen`
+# installs exactly the versions in the repo's uv.lock.
+#
+# Pinned to a commit of iu3qez/epo-ops-mcp: bump EPO_OPS_MCP_REF to upgrade.
+FROM ghcr.io/sparfenyuk/mcp-proxy:latest AS epo-ops-mcp-build
+COPY --from=ghcr.io/astral-sh/uv:0.11.2 /uv /usr/local/bin/uv
+ARG EPO_OPS_MCP_REPO=https://github.com/iu3qez/epo-ops-mcp
+ARG EPO_OPS_MCP_REF=4a9714c19a6d03c4f9f91f26b8e3494b7228ffbc
+ENV UV_PROJECT_ENVIRONMENT=/opt/epo-ops-mcp \
+    UV_PYTHON=/usr/local/bin/python3.13 \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
+RUN apk add --no-cache git \
+    && mkdir -p /src && cd /src \
+    && git init -q \
+    && git remote add origin "$EPO_OPS_MCP_REPO" \
+    && git fetch -q --depth 1 origin "$EPO_OPS_MCP_REF" \
+    && git checkout -q FETCH_HEAD \
+    && uv sync --frozen --no-dev --no-editable \
+    && /opt/epo-ops-mcp/bin/python -c "import epo_ops_mcp.server"
+
 FROM ghcr.io/sparfenyuk/mcp-proxy:latest
 
 # nodejs runs the npm-based MCP servers; ca-certificates is needed at runtime,
@@ -48,6 +75,9 @@ COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 
 # Static Go binary, no runtime deps — invoked as `inventree-mcp` in servers.json
 COPY --from=inventree-mcp-build /out/inventree-mcp /usr/local/bin/inventree-mcp
+
+# Self-contained venv, invoked as /opt/epo-ops-mcp/bin/epo-ops-mcp in servers.json
+COPY --from=epo-ops-mcp-build /opt/epo-ops-mcp /opt/epo-ops-mcp
 
 # MCP server packages at a fixed path: entrypoint.sh writes parcel's
 # config.json into $MCP_PACKAGES_DIR/node_modules/parcel-mcp/

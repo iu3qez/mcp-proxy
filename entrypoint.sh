@@ -43,6 +43,24 @@ if [ -z "$DISCOURSE_API_KEY" ]; then
   exit 1
 fi
 
+# --- epo-ops (EPO Open Patent Services) ---
+# Reads OPS_* / EPO_* from env, injected into its "env" block below. Unlike the
+# servers above, missing credentials are NOT fatal here: epo-ops-mcp starts
+# cleanly without them and its tools report `credentials_missing`, so an
+# unconfigured epo-ops can never take the other servers down (no fault
+# isolation in mcp-proxy). A half-configured key/secret pair is a typo, though.
+if { [ -n "$OPS_CONSUMER_KEY" ] && [ -z "$OPS_CONSUMER_SECRET" ]; } || \
+   { [ -z "$OPS_CONSUMER_KEY" ] && [ -n "$OPS_CONSUMER_SECRET" ]; }; then
+  echo "ERROR: set both OPS_CONSUMER_KEY and OPS_CONSUMER_SECRET, or neither" >&2
+  exit 1
+fi
+if [ -z "$OPS_CONSUMER_KEY" ]; then
+  echo "WARNING: OPS_CONSUMER_KEY/SECRET not set: epo-ops tools will report credentials_missing" >&2
+fi
+if [ -z "$EPO_CURSOR_SECRET" ]; then
+  echo "WARNING: EPO_CURSOR_SECRET not set: epo-ops pagination cursors will not survive a restart" >&2
+fi
+
 if [ ! -d "$PARCEL_PKG_DIR" ]; then
   echo "ERROR: parcel-mcp not found at $PARCEL_PKG_DIR" >&2
   echo "       Was it installed in the Dockerfile?" >&2
@@ -78,6 +96,17 @@ cfg["mcpServers"]["inventree"]["env"] = {
     "INVENTREE_TOKEN": os.environ["INVENTREE_TOKEN"],
 }
 
+# epo-ops: only the variables that are set (it has defaults for everything).
+epo_vars = (
+    "OPS_CONSUMER_KEY",
+    "OPS_CONSUMER_SECRET",
+    "EPO_CURSOR_SECRET",
+    "OPS_CALL_BUDGET_S",
+    "OPS_PAGE_MAX_CHARS",
+    "LOG_LEVEL",
+)
+cfg["mcpServers"]["epo-ops"]["env"] = {k: os.environ[k] for k in epo_vars if os.environ.get(k)}
+
 with open(path, "w") as f:
     json.dump(cfg, f, indent=2)
 
@@ -100,7 +129,7 @@ with open("/app/discourse-profile.json", "w") as f:
     json.dump(profile, f, indent=2)
 PY
 
-echo "Injected trillium/inventree env into servers.json"
+echo "Injected trillium/inventree/epo-ops env into servers.json"
 echo "Wrote discourse profile to /app/discourse-profile.json"
 
 # --- Start mcp-proxy on internal port ---

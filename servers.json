@@ -22,6 +22,9 @@
     },
     "inventree": {
       "command": "inventree-mcp"
+    },
+    "epo-ops": {
+      "command": "/opt/epo-ops-mcp/bin/epo-ops-mcp"
     }
   }
 }
