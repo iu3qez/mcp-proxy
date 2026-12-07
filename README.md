@@ -15,7 +15,7 @@ Client (Claude Desktop / claude.ai)
   → HTTPS — Traefik (external, TLS)
     → auth_proxy.py  :8080   Starlette — OAuth discovery + Scalekit token validation
       → mcp-proxy    :9090   (127.0.0.1 only) named-server mode
-        → stdio child processes: parcel, trillium, brightdata, inventree
+        → stdio child processes: parcel, trillium, discourse, inventree
 ```
 
 Traefik is **not** part of this compose file: the container joins a pre-existing external Docker network named `traefik` and is routed via labels.
@@ -37,7 +37,6 @@ Traefik is **not** part of this compose file: the container joins a pre-existing
    | `SCALEKIT_RESOURCE_ID` | Scalekit MCP resource ID (`res_…`) — must match the token audience |
    | `TRACKING_API_TOKEN` | API key from [17track.net](https://www.17track.net/) (parcel) |
    | `TRILLIUM_API_TOKEN` | TriliumNext ETAPI token (Options → ETAPI → Create Token) |
-   | `BRIGHTDATA_TOKEN` | Bright Data API token |
    | `INVENTREE_TOKEN` | InvenTree API token (Settings → User → API Tokens) |
 
    All of them are required: `entrypoint.sh` fails fast on missing server tokens and
@@ -64,7 +63,6 @@ Traefik is **not** part of this compose file: the container joins a pre-existing
 | `/servers/parcel/sse` | SSE | OAuth 2.1 |
 | `/servers/parcel/mcp` | Streamable HTTP | OAuth 2.1 |
 | `/servers/trillium/sse` · `/servers/trillium/mcp` | SSE / Streamable HTTP | OAuth 2.1 |
-| `/servers/brightdata/sse` · `/servers/brightdata/mcp` | SSE / Streamable HTTP | OAuth 2.1 |
 | `/servers/inventree/sse` · `/servers/inventree/mcp` | SSE / Streamable HTTP | OAuth 2.1 |
 | `/.well-known/oauth-protected-resource` | HTTP | None |
 | `/status` | HTTP | None |
@@ -85,7 +83,6 @@ https://mcp.example.com/servers/parcel/mcp
 |------|------------------|---------------|
 | `parcel` | `parcel-mcp` (17track) | `config.json` written next to `index.mjs` by `entrypoint.sh` |
 | `trillium` | `@aimbitgmbh/trillium-mcp` (TriliumNext Notes) | per-server `env` block injected into `servers.json` |
-| `brightdata` | remote MCP at `https://mcp.brightdata.com/mcp`, bridged by `mcp-remote` | Bearer token injected into the `--header` arg |
 | `inventree` | [`syntaxerr66/inventree-mcp`](https://github.com/syntaxerr66/inventree-mcp) (Go binary built in the Dockerfile) | per-server `env` block injected into `servers.json` |
 
 Packages are installed with **bun** into `/opt/mcp-packages` (not globally) and launched
@@ -113,7 +110,7 @@ as `bun /opt/mcp-packages/node_modules/<pkg>/…`.
      runs without `--pass-environment`, so stdio children do **not** inherit the
      container environment (see below).
    - **config file** → generate it in `entrypoint.sh` (see the parcel case below).
-   - **remote HTTP MCP** → bridge it with `mcp-remote`, following the `brightdata` entry.
+   - **remote HTTP MCP** → bridge it with `mcp-remote` (see "Remote MCP servers" in `CLAUDE.md`).
 
 4. Add secrets to `.env` and `.env.example`.
 

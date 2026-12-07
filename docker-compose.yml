@@ -16,7 +16,6 @@ services:
       - TRILLIUM_API_TOKEN=${TRILLIUM_API_TOKEN}
       - TRILLIUM_PERMISSIONS=READ;WRITE
       - VERIFY_SSL=false
-      - BRIGHTDATA_TOKEN=${BRIGHTDATA_TOKEN}
       - INVENTREE_URL=http://inventree-proxy
       - INVENTREE_TOKEN=${INVENTREE_TOKEN}
       - DISCOURSE_SITE=https://forum.mountainqrp.it

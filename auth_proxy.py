@@ -18,7 +18,10 @@ from starlette.routing import Route
 from scalekit import ScalekitClient
 from scalekit.common.scalekit import TokenValidationOptions
 
-logging.basicConfig(level=logging.DEBUG)
+logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO").upper())
+# httpx/httpcore log every connection attempt at DEBUG/INFO
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 log = logging.getLogger("auth_proxy")
 
 # --- Config from env ---
@@ -101,12 +104,17 @@ async def proxy(request: Request):
     headers.pop("host", None)
 
     body = await request.body()
+    req = http_client.build_request(request.method, url, headers=headers, content=body)
+    stream = "text/event-stream" in request.headers.get("accept", "")
+
+    try:
+        upstream = await http_client.send(req, stream=stream)
+    except httpx.TransportError as e:
+        log.warning("Upstream mcp-proxy unreachable for %s %s: %r", request.method, path, e)
+        return Response("mcp-proxy upstream unavailable", status_code=502)
 
     # Stream SSE responses
-    accept = request.headers.get("accept", "")
-    if "text/event-stream" in accept:
-        req = http_client.build_request(request.method, url, headers=headers, content=body)
-        upstream = await http_client.send(req, stream=True)
+    if stream:
 
         async def generate():
             try:
@@ -123,13 +131,11 @@ async def proxy(request: Request):
         return StreamingResponse(generate(), status_code=upstream.status_code, headers=resp_headers)
 
     # Regular request
-    req = http_client.build_request(request.method, url, headers=headers, content=body)
-    resp = await http_client.send(req)
     resp_headers = {
-        k: v for k, v in resp.headers.items()
+        k: v for k, v in upstream.headers.items()
         if k.lower() not in ("transfer-encoding", "connection")
     }
-    return Response(content=resp.content, status_code=resp.status_code, headers=resp_headers)
+    return Response(content=upstream.content, status_code=upstream.status_code, headers=resp_headers)
 
 
 # --- App ---
@@ -137,7 +143,7 @@ routes = [
     Route("/.well-known/oauth-protected-resource", oauth_protected_resource),
 ]
 
-app = Starlette(routes=routes, debug=True)
+app = Starlette(routes=routes)
 
 
 # Catch-all via ASGI middleware

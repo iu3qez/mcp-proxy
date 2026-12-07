@@ -24,16 +24,6 @@ if [ -z "$TRILLIUM_API_TOKEN" ]; then
   exit 1
 fi
 
-# --- brightdata (mcp-remote bridge to https://mcp.brightdata.com/mcp) ---
-# Not a stdio-native package: mcp-remote bridges stdio to the remote HTTP MCP
-# endpoint, authenticating with a static Bearer token passed as an HTTP header.
-# The token is injected into the "Authorization" arg below so it never lives in
-# the checked-in servers.json.
-if [ -z "$BRIGHTDATA_TOKEN" ]; then
-  echo "ERROR: BRIGHTDATA_TOKEN is not set" >&2
-  exit 1
-fi
-
 # --- inventree-mcp ---
 # Go binary built in the Dockerfile, reads INVENTREE_URL/INVENTREE_TOKEN from
 # env. Same per-server "env" treatment as trillium (see below): the container
@@ -88,15 +78,6 @@ cfg["mcpServers"]["inventree"]["env"] = {
     "INVENTREE_TOKEN": os.environ["INVENTREE_TOKEN"],
 }
 
-# Inject the real Bearer token into brightdata's Authorization header arg,
-# replacing the PLACEHOLDER kept in the checked-in servers.json.
-cfg["mcpServers"]["brightdata"]["args"] = [
-    "/opt/mcp-packages/node_modules/mcp-remote/dist/proxy.js",
-    "https://mcp.brightdata.com/mcp",
-    "--header",
-    "Authorization: Bearer " + os.environ["BRIGHTDATA_TOKEN"],
-]
-
 with open(path, "w") as f:
     json.dump(cfg, f, indent=2)
 
@@ -119,11 +100,25 @@ with open("/app/discourse-profile.json", "w") as f:
     json.dump(profile, f, indent=2)
 PY
 
-echo "Injected trillium/inventree env and brightdata token into servers.json"
+echo "Injected trillium/inventree env into servers.json"
 echo "Wrote discourse profile to /app/discourse-profile.json"
 
 # --- Start mcp-proxy on internal port ---
-mcp-proxy --host 127.0.0.1 --port 9090 --named-server-config /app/servers.json &
+# If mcp-proxy dies (e.g. a backend like Trilium isn't up yet after a host
+# reboot, which kills every named server), take the whole container down so
+# `restart: unless-stopped` retries. Otherwise uvicorn keeps the container
+# "Up" while every request 500s against a dead port 9090.
+# `|| status=$?` is required: the subshell inherits `set -e` and would otherwise
+# exit silently right here, never reaching the kill.
+(
+  status=0
+  mcp-proxy --host 127.0.0.1 --port 9090 --named-server-config /app/servers.json || status=$?
+  echo "FATAL: mcp-proxy exited with status $status, stopping container" >&2
+  kill -TERM 1
+) &
 
 # --- Start auth proxy on external port ---
-exec uvicorn auth_proxy:app --host 0.0.0.0 --port 8080 --app-dir /app
+# --no-access-log: mcp-proxy's own uvicorn already logs every proxied request
+# (with the real client IP from X-Forwarded-For); logging here too doubled
+# every line. Auth failures and upstream errors are logged by auth_proxy.py.
+exec uvicorn auth_proxy:app --host 0.0.0.0 --port 8080 --app-dir /app --no-access-log

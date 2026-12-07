@@ -20,15 +20,6 @@
         "/app/discourse-profile.json"
       ]
     },
-    "brightdata": {
-      "command": "bun",
-      "args": [
-        "/opt/mcp-packages/node_modules/mcp-remote/dist/proxy.js",
-        "https://mcp.brightdata.com/mcp",
-        "--header",
-        "Authorization: Bearer PLACEHOLDER"
-      ]
-    },
     "inventree": {
       "command": "inventree-mcp"
     }
