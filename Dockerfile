@@ -37,7 +37,7 @@ RUN apk add --no-cache git \
 FROM ghcr.io/sparfenyuk/mcp-proxy:latest AS epo-ops-mcp-build
 COPY --from=ghcr.io/astral-sh/uv:0.11.2 /uv /usr/local/bin/uv
 ARG EPO_OPS_MCP_REPO=https://github.com/iu3qez/epo-ops-mcp
-ARG EPO_OPS_MCP_REF=4a9714c19a6d03c4f9f91f26b8e3494b7228ffbc
+ARG EPO_OPS_MCP_REF=35dbc6faa3fc7abf26386efd8dac576b2f81b30b
 ENV UV_PROJECT_ENVIRONMENT=/opt/epo-ops-mcp \
     UV_PYTHON=/usr/local/bin/python3.13 \
     UV_PYTHON_DOWNLOADS=never \
